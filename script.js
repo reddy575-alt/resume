@@ -1,183 +1,205 @@
-document.addEventListener('input', updatePreview);
+document.addEventListener("DOMContentLoaded", () => {
+  document.addEventListener("input", updatePreview);
+  updatePreview();
+});
 
 let skills = [];
 
-const skillInput = document.getElementById('skill-input');
-const skillTagsContainer = document.getElementById('skill-tags');
+const skillInput = document.getElementById("skill-input");
+const skillTagsContainer = document.getElementById("skill-tags");
 
-skillInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && skillInput.value.trim() !== '') {
-    e.preventDefault();
+skillInput.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && skillInput.value.trim()) {
+    event.preventDefault();
     addSkill(skillInput.value.trim());
-    skillInput.value = '';
+    skillInput.value = "";
   }
 });
 
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[character]);
+}
+
 function addSkill(skill) {
-  if (!skills.includes(skill)) {
-    skills.push(skill);
+  const normalized = skill.trim();
+  if (normalized && !skills.some((item) => item.toLowerCase() === normalized.toLowerCase())) {
+    skills.push(normalized);
     renderSkills();
     updatePreview();
   }
 }
 
 function removeSkill(skill) {
-  skills = skills.filter(s => s !== skill);
+  skills = skills.filter((item) => item !== skill);
   renderSkills();
   updatePreview();
 }
 
 function renderSkills() {
-  skillTagsContainer.innerHTML = '';
-  skills.forEach(skill => {
-    const tag = document.createElement('div');
-    tag.classList.add('skill-tag');
+  skillTagsContainer.replaceChildren();
+
+  skills.forEach((skill) => {
+    const tag = document.createElement("span");
+    tag.className = "skill-tag";
     tag.textContent = skill;
 
-    const removeBtn = document.createElement('span');
-    removeBtn.classList.add('remove-skill');
-    removeBtn.textContent = '×';
-    removeBtn.onclick = () => removeSkill(skill);
+    const removeButton = document.createElement("button");
+    removeButton.type = "button";
+    removeButton.className = "remove-skill";
+    removeButton.setAttribute("aria-label", `Remove ${skill}`);
+    removeButton.textContent = "×";
+    removeButton.addEventListener("click", () => removeSkill(skill));
 
-    tag.appendChild(removeBtn);
+    tag.appendChild(removeButton);
     skillTagsContainer.appendChild(tag);
   });
 }
 
-
 function addEducation() {
-  const container = document.getElementById('education-section');
-  const div = document.createElement('div');
-  div.setAttribute('draggable', true);
-  div.innerHTML = `
-    <input type="text" placeholder="Degree" class="edu" />
-    <input type="text" placeholder="Institution" class="edu" />
-    <input type="text" placeholder="Year" class="edu" />
-    <button type="button" onclick="removeEntry(this)">Remove</button>
+  const container = document.getElementById("education-section");
+  const entry = document.createElement("div");
+  entry.className = "entry-card";
+  entry.draggable = true;
+  entry.innerHTML = `
+    <input type="text" placeholder="Degree / Qualification" class="edu" aria-label="Degree or qualification">
+    <input type="text" placeholder="Institution" class="edu" aria-label="Institution">
+    <input type="text" placeholder="Year or duration" class="edu" aria-label="Year or duration">
+    <button type="button" class="remove-entry" onclick="removeEntry(this)">Remove</button>
   `;
-  container.appendChild(div);
-  addDragAndDropHandlers(div);
+  container.appendChild(entry);
+  addDragAndDropHandlers(entry);
 }
-
-function addDragAndDropHandlers(elem) {
-  elem.addEventListener('dragstart', (e) => {
-    elem.classList.add('dragging');
-    e.dataTransfer.setData('text/plain', '');
-  });
-  elem.addEventListener('dragend', () => {
-    elem.classList.remove('dragging');
-  });
-
-  elem.parentElement.addEventListener('dragover', e => {
-    e.preventDefault();
-    const dragging = document.querySelector('.dragging');
-    const afterElement = getDragAfterElement(elem.parentElement, e.clientY);
-    if (afterElement == null) {
-      elem.parentElement.appendChild(dragging);
-    } else {
-      elem.parentElement.insertBefore(dragging, afterElement);
-    }
-    updatePreview();
-  });
-}
-
-function getDragAfterElement(container, y) {
-  const draggableElements = [...container.querySelectorAll('div:not(.dragging)')];
-  return draggableElements.reduce((closest, child) => {
-    const box = child.getBoundingClientRect();
-    const offset = y - box.top - box.height / 2;
-    if (offset < 0 && offset > closest.offset) {
-      return {offset: offset, element: child};
-    } else {
-      return closest;
-    }
-  }, {offset: Number.NEGATIVE_INFINITY}).element;
-}
-
 
 function addExperience() {
-  const container = document.getElementById('experience-section');
-  const div = document.createElement('div');
-  div.innerHTML = `
-    <input type="text" placeholder="Job Title" class="exp" />
-    <input type="text" placeholder="Company" class="exp" />
-    <input type="text" placeholder="Years Worked" class="exp" />
-    <button type="button" onclick="removeEntry(this)">Remove</button>
+  const container = document.getElementById("experience-section");
+  const entry = document.createElement("div");
+  entry.className = "entry-card";
+  entry.innerHTML = `
+    <input type="text" placeholder="Role / Job Title" class="exp" aria-label="Role or job title">
+    <input type="text" placeholder="Company / Organization" class="exp" aria-label="Company or organization">
+    <input type="text" placeholder="Duration" class="exp" aria-label="Duration">
+    <button type="button" class="remove-entry" onclick="removeEntry(this)">Remove</button>
   `;
-  container.appendChild(div);
+  container.appendChild(entry);
 }
 
-function removeEntry(btn) {
-  btn.parentElement.remove();
+function removeEntry(button) {
+  button.closest(".entry-card").remove();
   updatePreview();
 }
 
+function addDragAndDropHandlers(entry) {
+  entry.addEventListener("dragstart", () => entry.classList.add("dragging"));
+  entry.addEventListener("dragend", () => {
+    entry.classList.remove("dragging");
+    updatePreview();
+  });
+
+  entry.parentElement.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    const dragging = document.querySelector(".entry-card.dragging");
+    if (!dragging) return;
+
+    const siblings = [...entry.parentElement.querySelectorAll(".entry-card:not(.dragging)")];
+    const next = siblings.find((item) => {
+      const bounds = item.getBoundingClientRect();
+      return event.clientY < bounds.top + bounds.height / 2;
+    });
+
+    if (next) entry.parentElement.insertBefore(dragging, next);
+    else entry.parentElement.appendChild(dragging);
+  });
+}
+
+function readEntries(selector, groupSize) {
+  const values = [...document.querySelectorAll(selector)].map((field) => field.value.trim());
+  const entries = [];
+
+  for (let index = 0; index < values.length; index += groupSize) {
+    const group = values.slice(index, index + groupSize);
+    if (group.some(Boolean)) entries.push(group);
+  }
+
+  return entries;
+}
 
 function updatePreview() {
-  const name = document.getElementById('name').value;
-  const email = document.getElementById('email').value;
-  const phone = document.getElementById('phone').value;
-  const summary = document.getElementById('summary').value;
+  const name = document.getElementById("name").value.trim();
+  const email = document.getElementById("email").value.trim();
+  const phone = document.getElementById("phone").value.trim();
+  const summary = document.getElementById("summary").value.trim();
+  const education = readEntries(".edu", 3);
+  const experience = readEntries(".exp", 3);
 
-  const eduFields = document.querySelectorAll('.edu');
-  const expFields = document.querySelectorAll('.exp');
+  const educationHTML = education.length
+    ? education.map(([degree, institution, year]) =>
+        `<li><strong>${escapeHTML(degree || "Qualification")}</strong><span>${escapeHTML(institution)} ${institution && year ? "·" : ""} ${escapeHTML(year)}</span></li>`
+      ).join("")
+    : "<li class='empty-state'>Education details will appear here.</li>";
 
-  let resumeHTML = `
-    <h2>${name || 'Your Name'}</h2>
-    <p>Email: ${email || 'email@example.com'} | Phone: ${phone || '123-456-7890'}</p>
-    <p><strong>Summary:</strong> ${summary || 'Brief profile summary...'}</p>
-    <h3>Education</h3>
-    <ul>`;
-  
-  for (let i = 0; i < eduFields.length; i += 3) {
-    if (eduFields[i] && (eduFields[i].value || eduFields[i+1].value || eduFields[i+2].value)) {
-      resumeHTML += `<li>${eduFields[i].value || 'Degree'} at ${eduFields[i + 1].value || 'Institution'} (${eduFields[i + 2].value || 'Year'})</li>`;
-    }
-  }
-  resumeHTML += `</ul><h3>Experience</h3><ul>`;
+  const experienceHTML = experience.length
+    ? experience.map(([role, company, duration]) =>
+        `<li><strong>${escapeHTML(role || "Role")}</strong><span>${escapeHTML(company)} ${company && duration ? "·" : ""} ${escapeHTML(duration)}</span></li>`
+      ).join("")
+    : "<li class='empty-state'>Experience details will appear here.</li>";
 
-  for (let i = 0; i < expFields.length; i += 3) {
-    if (expFields[i] && (expFields[i].value || expFields[i+1].value || expFields[i+2].value)) {
-      resumeHTML += `<li>${expFields[i].value || 'Job Title'} at ${expFields[i + 1].value || 'Company'} (${expFields[i + 2].value || 'Years'})</li>`;
-    }
-  }
-  resumeHTML += `</ul><h3>Skills</h3><p>${skills.length ? skills.join(', ') : 'Add your skills above'}</p>`;
-
-  const preview = document.getElementById('resume-preview');
-  preview.innerHTML = resumeHTML;
+  const preview = document.getElementById("resume-preview");
+  preview.innerHTML = `
+    <div class="resume-heading">
+      <h2>${escapeHTML(name || "Your Name")}</h2>
+      <p>${escapeHTML(email || "email@example.com")} ${email && phone ? " | " : ""} ${escapeHTML(phone)}</p>
+    </div>
+    <section class="resume-block">
+      <h3>Profile</h3>
+      <p>${escapeHTML(summary || "Add a concise professional summary to introduce yourself.")}</p>
+    </section>
+    <section class="resume-block">
+      <h3>Education</h3>
+      <ul>${educationHTML}</ul>
+    </section>
+    <section class="resume-block">
+      <h3>Experience</h3>
+      <ul>${experienceHTML}</ul>
+    </section>
+    <section class="resume-block">
+      <h3>Skills</h3>
+      <p>${skills.length ? skills.map(escapeHTML).join(" · ") : "Add relevant skills to display them here."}</p>
+    </section>
+  `;
 
   updateProgressBar();
 }
-
 
 function clearForm() {
-  document.getElementById('resume-form').reset();
-  document.getElementById('education-section').innerHTML = '';
-  document.getElementById('experience-section').innerHTML = '';
+  document.getElementById("resume-form").reset();
+  document.getElementById("education-section").replaceChildren();
+  document.getElementById("experience-section").replaceChildren();
   skills = [];
   renderSkills();
-  document.getElementById('resume-preview').innerHTML = '';
-  updateProgressBar();
+  updatePreview();
 }
-
 
 function updateProgressBar() {
-  const fields = Array.from(document.querySelectorAll('#resume-form input:not([type="button"]), #resume-form textarea'));
-  let filled = 0;
-  fields.forEach(field => {
-    if (field.value.trim() !== '') filled++;
-  });
-  if (skills.length > 0) filled++;
-
-  const percent = Math.round((filled / (fields.length + 1)) * 100);
-  document.getElementById('progress-bar').style.width = percent + '%';
+  const fields = [...document.querySelectorAll("#resume-form input:not([type='button']), #resume-form textarea")];
+  const filled = fields.filter((field) => field.value.trim()).length + (skills.length ? 1 : 0);
+  const total = fields.length + 1;
+  const percent = Math.round((filled / total) * 100);
+  document.getElementById("progress-bar").style.width = `${percent}%`;
+  document.getElementById("progress-bar").setAttribute("aria-valuenow", String(percent));
 }
 
-
 function downloadPDF() {
-  const element = document.getElementById('resume-preview');
-  if (element.innerHTML.trim() === '') {
-    alert('Please fill out the form to generate a resume first.');
+  const name = document.getElementById("name").value.trim();
+  if (!name) {
+    alert("Add your name before exporting your resume.");
+    document.getElementById("name").focus();
     return;
   }
+  window.print();
 }
